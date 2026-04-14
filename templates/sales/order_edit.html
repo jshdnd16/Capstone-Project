@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% block title %}Edit Order #{{ order.order_id }}{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <!-- 👇 BACK BUTTON: Always goes to Orders List -->
+    <a href="{% url 'sales:order_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left"></i> Back
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header bg-warning text-dark">
+        <h5 class="mb-0"><i class="bi bi-pencil me-2"></i>Edit Order #{{ order.order_id }}</h5>
+    </div>
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Client *</label>
+                    <select name="client" class="form-select" required>
+                        {% for c in clients %}
+                        <option value="{{ c.client_id }}" {% if c.client_id == order.client_id %}selected{% endif %}>
+                            {{ c.client_name }} ({{ c.client_type }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Order Type</label>
+                    <select name="order_type" class="form-select">
+                        {% for val, lbl in order_types %}
+                        <option value="{{ val }}" {% if order.order_type == val %}selected{% endif %}>{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <div class="card mb-3"><div class="card-header">Order Items</div><div class="card-body p-0">
+                <table class="table mb-0">
+                    <thead class="table-light"><tr><th>Material</th><th>Qty</th><th>Price</th><th></th></tr></thead>
+                    <tbody id="order-items">
+                        {% for item in order.order_items.all %}
+                        <tr>
+                            <td>
+                                <!-- 👇 UPDATED: Shows stock & adds data-stock attribute -->
+                                <select name="material_id[]" class="form-select" required>
+                                    {% for m in materials %}
+                                    <option value="{{ m.material_id }}" 
+                                            data-price="{{ m.selling_price }}" 
+                                            data-stock="{{ m.current_stock }}"
+                                            {% if m.material_id == item.material_id %}selected{% endif %}>
+                                        {{ m.name }} ({{ m.unit }}) - Stock: {{ m.current_stock }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <!-- 👇 Added class "qty-input" for JS stock warning -->
+                            <td>
+                                <input type="number" name="quantity[]" class="form-control qty-input" value="{{ item.quantity }}" min="1" required>
+                                <div class="form-text stock-warning"></div>
+                            </td>
+                            <td><span class="price-display">₱{{ item.price_at_sale }}</span></td>
+                            <td><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)">✕</button></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div></div>
+            
+            <button type="button" class="btn btn-sm btn-outline-secondary mb-3" onclick="addItemRow()">
+                <i class="bi bi-plus"></i> Add Item
+            </button>
+            
+            <!-- 👇 CANCEL BUTTON: Always goes to Orders List -->
+            <div class="d-flex justify-content-end gap-2 mt-3">
+                <a href="{% url 'sales:order_list' %}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-warning">Update Order</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function addItemRow() {
+    const tbody = document.getElementById('order-items');
+    const firstRow = tbody.querySelector('tr');
+    const newRow = firstRow.cloneNode(true);
+    newRow.querySelectorAll('input, select').forEach(el => el.value = '');
+    newRow.querySelector('.price-display').textContent = '₱0.00';
+    newRow.querySelector('.stock-warning').textContent = '';
+    tbody.appendChild(newRow);
+}
+
+function removeRow(btn) {
+    const row = btn.closest('tr');
+    if (document.querySelectorAll('#order-items tr').length > 1) {
+        row.remove();
+    } else {
+        alert('At least one item is required.');
+    }
+}
+
+document.addEventListener('change', function(e) {
+    if(e.target.matches('select[name="material_id[]"]')) {
+        const opt = e.target.options[e.target.selectedIndex];
+        const price = parseFloat(opt.dataset.price) || 0;
+        const stock = parseInt(opt.dataset.stock) || 0;
+        const row = e.target.closest('tr');
+        const qtyInput = row.querySelector('.qty-input');
+        const warn = row.querySelector('.stock-warning');
+        
+        row.querySelector('.price-display').textContent = '₱' + price.toFixed(2);
+        warn.textContent = `Current stock: ${stock}`;
+        warn.className = 'form-text stock-warning text-muted';
+        
+        // Trigger warning check if quantity already has value
+        if(qtyInput.value) triggerWarning(qtyInput, stock);
+    }
+});
+
+document.addEventListener('input', function(e) {
+    if(e.target.matches('.qty-input')) {
+        const row = e.target.closest('tr');
+        const select = row.querySelector('select[name="material_id[]"]');
+        const stock = parseInt(select.options[select.selectedIndex].dataset.stock) || 0;
+        triggerWarning(e.target, stock);
+    }
+});
+
+function triggerWarning(input, stock) {
+    const row = input.closest('tr');
+    const warn = row.querySelector('.stock-warning');
+    const qty = parseInt(input.value) || 0;
+    
+    if(qty > stock) {
+        warn.textContent = `⚠️ Warning: Only ${stock} in stock!`;
+        warn.className = 'form-text stock-warning text-danger fw-bold';
+    } else if(qty > 0) {
+        warn.textContent = `Current stock: ${stock}`;
+        warn.className = 'form-text stock-warning text-success';
+    } else {
+        warn.textContent = '';
+    }
+}
+
+// Run on page load for existing rows
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.qty-input').forEach(input => {
+        const row = input.closest('tr');
+        const select = row.querySelector('select[name="material_id[]"]');
+        const stock = parseInt(select.options[select.selectedIndex].dataset.stock) || 0;
+        triggerWarning(input, stock);
+    });
+});
+</script>
+{% endblock %}

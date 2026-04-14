@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}Add Client - Mitra PWA{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'sales:client_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left"></i> Back to Clients
+    </a>
+</div>
+
+<div class="card col-lg-8">
+    <div class="card-header bg-primary text-white">
+        <h5><i class="bi bi-person-plus me-2"></i>Add New Client</h5>
+    </div>
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label">Client Name <span class="text-danger">*</span></label>
+                <input type="text" name="client_name" class="form-control" required>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Contact Person</label>
+                    <input type="text" name="contact_person" class="form-control">
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Phone <span class="text-danger">*</span></label>
+                    <input type="text" name="phone" class="form-control" required>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Address <span class="text-danger">*</span></label>
+                <textarea name="address" class="form-control" rows="2" required></textarea>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Type</label>
+                    <select name="client_type" class="form-select">
+                        {% for val, lbl in client_types %}
+                        <option value="{{ val }}">{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Delivery Zone</label>
+                    <select name="delivery_zone" class="form-select">
+                        <option value="">Select...</option>
+                        {% for val, lbl in zones %}
+                        <option value="{{ val }}">{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Create Client</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

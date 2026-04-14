@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% block title %}Record Transaction - Mitra PWA{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <!-- 👇 Cancel button now uses next_url -->
+    <a href="{{ next_url }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left"></i> Back
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0"><i class="bi bi-arrow-down-up me-2"></i>Record Stock Movement</h4>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+                    
+                    <!-- Material Dropdown with Pre-selection -->
+                    <div class="mb-3">
+                        <label class="form-label">Material <span class="text-danger">*</span></label>
+                        <select name="material" class="form-select" required id="materialSelect">
+                            <option value="">Select material...</option>
+                            {% for material in materials %}
+                            <option value="{{ material.material_id }}" 
+                                    data-stock="{{ material.current_stock }}"
+                                    {% if preselected_material_id == material.material_id|stringformat:"s" %}selected{% endif %}>
+                                {{ material.name }} ({{ material.unit }}) - Stock: {{ material.current_stock }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="row">
+                        <!-- Transaction Type with Pre-selection -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Transaction Type <span class="text-danger">*</span></label>
+                            <select name="type" class="form-select" required id="transType">
+                                {% for value, label in trans_types %}
+                                <option value="{{ value }}" {% if preselected_type == value %}selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Quantity <span class="text-danger">*</span></label>
+                            <input type="number" name="quantity" class="form-control" min="1" required id="quantity">
+                            <div class="form-text" id="stockWarning"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Reference Type</label>
+                            <select name="reference_type" class="form-select">
+                                {% for value, label in ref_types %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Reference ID</label>
+                            <input type="text" name="reference_id" class="form-control" placeholder="e.g., Order #105">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Remarks</label>
+                        <textarea name="remarks" class="form-control" rows="3" placeholder="Optional notes about this movement"></textarea>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>Note:</strong> IN transactions add to stock. OUT transactions deduct from stock.
+                    </div>
+                    
+                    <!-- 👇 Action buttons use next_url for Cancel -->
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ next_url }}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary">Record Transaction</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const materialSelect = document.getElementById('materialSelect');
+    const transType = document.getElementById('transType');
+    const quantityInput = document.getElementById('quantity');
+    const stockWarning = document.getElementById('stockWarning');
+    
+    function updateWarning() {
+        const option = materialSelect.options[materialSelect.selectedIndex];
+        const stock = parseInt(option.dataset.stock) || 0;
+        const type = transType.value;
+        const qty = parseInt(quantityInput.value) || 0;
+        
+        if (type === 'OUT' && qty > stock) {
+            stockWarning.textContent = `⚠️ Warning: Only ${stock} in stock!`;
+            stockWarning.className = 'form-text text-danger';
+        } else if (materialSelect.value) {
+            stockWarning.textContent = `Current stock: ${stock}`;
+            stockWarning.className = 'form-text text-muted';
+        } else {
+            stockWarning.textContent = '';
+        }
+    }
+    
+    materialSelect.addEventListener('change', updateWarning);
+    transType.addEventListener('change', updateWarning);
+    quantityInput.addEventListener('input', updateWarning);
+    
+    // Auto-trigger on page load
+    updateWarning();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}New Order - Mitra PWA{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <a href="{{ next_url }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left"></i> Back
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0"><i class="bi bi-cart-plus me-2"></i>Create Sales Order</h5>
+    </div>
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Client <span class="text-danger">*</span></label>
+                    <select name="client" class="form-select" required>
+                        <option value="">Select Client...</option>
+                        {% for c in clients %}
+                        <option value="{{ c.client_id }}">{{ c.client_name }} ({{ c.client_type }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Order Type</label>
+                    <select name="order_type" class="form-select">
+                        {% for val, lbl in order_types %}
+                        <option value="{{ val }}">{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <!-- Order Items Table -->
+            <div class="card mb-3">
+                <div class="card-header">Order Items</div>
+                <div class="card-body p-0">
+                    <table class="table mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Material</th>
+                                <th>Qty</th>
+                                <th>Price/Unit</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="order-items">
+                            <tr>
+                                <td>
+                                    <select name="material_id[]" class="form-select" required>
+                                        <option value="">Select Material...</option>
+                                        {% for m in materials %}
+                                        <option value="{{ m.material_id }}" data-price="{{ m.selling_price }}">
+                                            {{ m.name }} ({{ m.unit }}) - Stock: {{ m.current_stock }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td><input type="number" name="quantity[]" class="form-control qty-input" min="1" value="1" required></td>
+                                <td><span class="price-display">₱0.00</span></td>
+                                <td><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)">✕</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <button type="button" class="btn btn-sm btn-outline-secondary mb-3" onclick="addItemRow()">
+                <i class="bi bi-plus"></i> Add Item
+            </button>
+            
+            <div class="alert alert-info">
+                <i class="bi bi-info-circle me-2"></i>
+                <strong>Note:</strong> Prices are locked at time of order creation. Inventory will be deducted when order is confirmed.
+            </div>
+            
+            <div class="d-flex justify-content-end gap-2">
+                <a href="{{ next_url }}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">Create Order</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function addItemRow() {
+    const tbody = document.getElementById('order-items');
+    const firstRow = tbody.querySelector('tr');
+    const newRow = firstRow.cloneNode(true);
+    newRow.querySelectorAll('input, select').forEach(el => el.value = '');
+    newRow.querySelector('.price-display').textContent = '₱0.00';
+    tbody.appendChild(newRow);
+}
+
+function removeRow(btn) {
+    const row = btn.closest('tr');
+    if (document.querySelectorAll('#order-items tr').length > 1) {
+        row.remove();
+    } else {
+        alert('At least one item is required.');
+    }
+}
+
+document.addEventListener('change', function(e) {
+    if(e.target.matches('select[name="material_id[]"]')) {
+        const opt = e.target.options[e.target.selectedIndex];
+        const price = parseFloat(opt.dataset.price) || 0;
+        e.target.closest('tr').querySelector('.price-display').textContent = '₱' + price.toFixed(2);
+    }
+});
+
+// Auto-calc on quantity change
+document.addEventListener('input', function(e) {
+    if(e.target.matches('.qty-input')) {
+        const row = e.target.closest('tr');
+        const price = parseFloat(row.querySelector('select[name="material_id[]"] option:checked').dataset.price) || 0;
+        const qty = parseInt(e.target.value) || 0;
+        row.querySelector('.price-display').textContent = '₱' + (price * qty).toFixed(2);
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,138 @@
+<!-- templates/base.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Mitra PWA{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root { --mitra-blue: #1e40af; --mitra-green: #059669; }
+        body { background: #f8fafc; }
+        .navbar { background: linear-gradient(135deg, var(--mitra-blue), #3b82f6); }
+        .sidebar { min-height: 100vh; background: white; border-right: 1px solid #e2e8f0; }
+        .sidebar .nav-link { color: #475569; padding: 0.75rem 1rem; border-radius: 0.375rem; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { 
+            background: #eff6ff; color: var(--mitra-blue); border-right: 3px solid var(--mitra-blue); 
+        }
+        .sidebar .nav-section { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e2e8f0; }
+        .card { border: none; box-shadow: 0 1px 3px rgba(0,0,0,0.1); transition: transform 0.2s; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .material-card .card-img-top { height: 180px; object-fit: cover; background: #f1f5f9; }
+        .stock-badge { font-size: 0.8rem; padding: 0.25rem 0.5rem; }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Top Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark mb-4">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold" href="{% url 'accounts:dashboard' %}">
+                <i class="bi bi-building me-2"></i>Mitra PWA
+            </a>
+            
+            {% if user.is_authenticated %}
+            <div class="d-flex align-items-center">
+                <span class="text-white me-3">
+                    <i class="bi bi-person me-1"></i>{{ user.fullname }} ({{ user.role.role_name }})
+                </span>
+                <form method="post" action="{% url 'accounts:logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-light btn-sm">
+                        <i class="bi bi-box-arrow-right"></i> Logout
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar (authenticated users only) -->
+            {% if user.is_authenticated %}
+            <div class="col-md-2 sidebar d-none d-md-block p-3">
+                <ul class="nav flex-column">
+                    <!-- Dashboard (Primary - now shows inventory data) -->
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" 
+                           href="{% url 'accounts:dashboard' %}">
+                            <i class="bi bi-speedometer2 me-2"></i>Dashboard
+                        </a>
+                    </li>
+                    
+                    <!-- Admin Section -->
+                    {% if user.role.role_name == 'Admin' %}
+                    <li class="nav-section">
+                        <strong class="text-muted small d-block mb-2">ADMIN</strong>
+                        <a class="nav-link {% if 'user_' in request.resolver_match.url_name %}active{% endif %}" 
+                           href="{% url 'accounts:user_list' %}">
+                            <i class="bi bi-people me-2"></i>Manage Users
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    <!-- Materials Section (Admin, Sales, Warehouse, Architect) -->
+                    {% if user.role.role_name in 'Admin,Sales,Warehouse,Architect' %}
+                    <li class="nav-section">
+                        <strong class="text-muted small d-block mb-2">MATERIALS</strong>
+                        <a class="nav-link {% if request.resolver_match.app_name == 'materials' %}active{% endif %}" 
+                           href="{% url 'materials:material_list' %}">
+                            <i class="bi bi-tags me-2"></i>Browse Materials
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    <!-- Inventory Section (Admin, Warehouse only) - FIXED: removed dashboard link -->
+                    {% if user.role.role_name in 'Admin,Warehouse' %}
+                    <li class="nav-section">
+                        <strong class="text-muted small d-block mb-2">INVENTORY</strong>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'inventory_list' %}active{% endif %}" 
+                           href="{% url 'inventory:inventory_list' %}">
+                            <i class="bi bi-list-ul me-2"></i>Stock List
+                        </a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'record_transaction' %}active{% endif %}" 
+                           href="{% url 'inventory:record_transaction' %}">
+                            <i class="bi bi-arrow-down-up me-2"></i>Record Movement
+                        </a>
+                    </li>
+                    {% endif %}
+
+                    <!-- Inside base.html sidebar -->
+                    {% if user.role.role_name in 'Admin,Sales,Architect' %}
+                    <li class="nav-section">
+                        <strong class="text-muted small d-block mb-2">SALES</strong>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'client_list' %}active{% endif %}" 
+                           href="{% url 'sales:client_list' %}">
+                            <i class="bi bi-people me-2"></i>Clients
+                        </a>
+                        <a class="nav-link {% if 'order' in request.resolver_match.url_name %}active{% endif %}" 
+                           href="{% url 'sales:order_list' %}">
+                            <i class="bi bi-cart me-2"></i>Orders
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+            {% endif %}
+
+            <!-- Main Content -->
+            <main class="{% if user.is_authenticated %}col-md-10{% else %}col-12{% endif %} p-4">
+                {% if messages %}
+                    {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

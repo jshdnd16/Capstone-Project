@@ -1,0 +1,108 @@
+<!-- templates/inventory/inventory_list.html -->
+{% extends 'base.html' %}
+{% block title %}Inventory Stock List - Mitra PWA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-box-seam me-2"></i>Inventory Stock List</h2>
+    <div>
+        {% if can_manage %}
+        <a href="{% url 'inventory:record_transaction' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary me-2">
+            <i class="bi bi-arrow-down-up me-1"></i>Record Movement
+        </a>
+        {% endif %}
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-speedometer2 me-1"></i>Dashboard
+        </a>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-6">
+                <input type="text" name="q" class="form-control" 
+                       placeholder="Search by material name or SKU..." value="{{ search_query }}">
+            </div>
+            <div class="col-md-3">
+                <select name="location" class="form-select">
+                    <option value="">All Locations</option>
+                    <option value="Hub" {% if location_filter == 'Hub' %}selected{% endif %}>Main Hub</option>
+                    <option value="Warehouse" {% if location_filter == 'Warehouse' %}selected{% endif %}>Warehouse</option>
+                    <option value="Project Site" {% if location_filter == 'Project Site' %}selected{% endif %}>Project Site</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-outline-primary w-100">
+                    <i class="bi bi-search me-1"></i>Filter
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Stock Table -->
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Material</th>
+                        <th>SKU</th>
+                        <th>Current Stock</th>
+                        <th>Unit</th>
+                        <th>Location</th>
+                        <th>Reorder Level</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in inventory %}
+                    <tr class="{% if item.quantity < item.material.reorder_level %}table-warning{% endif %}">
+                        <td><strong>{{ item.material.name }}</strong></td>
+                        <td>{{ item.material.sku|default:'-' }}</td>
+                        <td class="fw-bold {% if item.quantity < item.material.reorder_level %}text-danger{% else %}text-success{% endif %}">
+                            {{ item.quantity }}
+                        </td>
+                        <td>{{ item.material.unit }}</td>
+                        <td><span class="badge bg-light text-dark border">{{ item.warehouse_location }}</span></td>
+                        <td>{{ item.material.reorder_level }}</td>
+                        <td>
+                            {% if item.quantity == 0 %}
+                                <span class="badge bg-danger">Out of Stock</span>
+                            {% elif item.quantity < item.material.reorder_level %}
+                                <span class="badge bg-warning text-dark">Low Stock</span>
+                            {% else %}
+                                <span class="badge bg-success">In Stock</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <!-- 👇 Fixed: Added next parameter to View button -->
+                            <a href="{% url 'materials:material_detail' item.material.material_id %}?next={{ request.get_full_path|urlencode }}" 
+                               class="btn btn-sm btn-outline-primary">View</a>
+                            {% if can_manage %}
+                            <!-- 👇 Fixed: Added next parameter to Adjust button -->
+                            <a href="{% url 'inventory:record_transaction' %}?material={{ item.material.material_id }}&next={{ request.get_full_path|urlencode }}" 
+                               class="btn btn-sm btn-outline-secondary">Adjust</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">
+                            <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                            No inventory records found. 
+                            {% if can_manage %}
+                            <a href="{% url 'inventory:record_transaction' %}?type=IN">Add stock to get started</a>.
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

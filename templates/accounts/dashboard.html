@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% load humanize %}  {# 👈 ADD THIS LINE at the very top #}
+{% block title %}Dashboard - Mitra PWA{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-speedometer2 me-2"></i>Dashboard</h2>
+    <span class="text-muted">{{ user.role.role_name }} Department</span>
+</div>
+
+<!-- Welcome Banner -->
+<div class="alert alert-primary mb-4">
+    <h5 class="mb-1"><i class="bi bi-person-check me-2"></i>Welcome, {{ user.fullname }}!</h5>
+    <p class="mb-0">View current stock levels, low stock alerts, and recent inventory movements below.
+    {% if not can_manage %}Contact your warehouse manager to adjust stock.{% endif %}</p>
+</div>
+
+<!-- Stats Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <h5 class="card-title">Total Items Tracked</h5>
+                <h2 class="mb-0">{{ total_items }}</h2>
+                <small>Unique materials in inventory</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <h5 class="card-title">Total Inventory Value</h5>
+                <!-- 👇 FIXED: Added intcomma filter for comma separation + floatformat for 2 decimals -->
+                <h2 class="mb-0">₱{{ total_value|floatformat:0|intcomma }}</h2>
+                <small>Calculated at selling price</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-warning text-dark">
+            <div class="card-body">
+                <h5 class="card-title">Low Stock Alerts</h5>
+                <h2 class="mb-0">{{ low_stock|length }}</h2>
+                <small>Items below reorder level</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Low Stock Alerts -->
+{% if low_stock %}
+<div class="card mb-4 border-warning">
+    <div class="card-header bg-warning text-dark">
+        <h5 class="mb-0"><i class="bi bi-exclamation-triangle me-2"></i>Low Stock Alerts</h5>
+    </div>
+    <div class="card-body p-0">
+        <table class="table mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Material</th>
+                    <th>Current Stock</th>
+                    <th>Reorder Level</th>
+                    <th>Status</th>
+                    {% if can_manage %}<th>Action</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in low_stock %}
+                <tr>
+                    <td>{{ item.material.name }}</td>
+                    <td class="text-danger fw-bold">{{ item.quantity }}</td>
+                    <td>{{ item.material.reorder_level }}</td>
+                    <td><span class="badge bg-warning text-dark">Needs Restock</span></td>
+                    {% if can_manage %}
+                    <td>
+                        <!-- In the Low Stock Alerts table, update the Restock button -->
+                        <a href="{% url 'inventory:record_transaction' %}?material={{ item.material.material_id }}&type=IN&next={{ request.get_full_path|urlencode }}" 
+                           class="btn btn-sm btn-outline-success">Restock</a>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Recent Transactions -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-clock-history me-2"></i>Recent Inventory Movements</h5>
+        {% if can_manage %}
+        <a href="{% url 'inventory:inventory_list' %}" class="btn btn-sm btn-outline-secondary">
+            View All
+        </a>
+        {% endif %}
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Material</th>
+                    <th>Qty</th>
+                    <th>By</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for trans in recent_transactions %}
+                <tr>
+                    <td><small>{{ trans.transaction_date|date:"M d, h:i A" }}</small></td>
+                    <td>
+                        {% if trans.type == 'IN' %}<span class="badge bg-success">IN</span>
+                        {% elif trans.type == 'OUT' %}<span class="badge bg-danger">OUT</span>
+                        {% else %}<span class="badge bg-secondary">{{ trans.type }}</span>{% endif %}
+                    </td>
+                    <td>{{ trans.material.name }}</td>
+                    <td class="fw-bold">{{ trans.quantity }}</td>
+                    <td><small>{{ trans.user.username }}</small></td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-3">
+                        No recent inventory movements.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
